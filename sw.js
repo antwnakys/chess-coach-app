@@ -1,5 +1,5 @@
 // Keeps the whole app on the device so it opens offline. build.mjs fills in the two constants.
-const VERSION = 'chess-coach-2ef0c7d95192';
+const VERSION = 'chess-coach-04a905c53c8d';
 const FILES = [
   "./",
   "LICENSES.txt",

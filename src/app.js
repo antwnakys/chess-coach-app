@@ -15,9 +15,10 @@ const TONES = { Blunder: 'danger', Mistake: 'danger', Inaccuracy: 'warning', 'Be
 const SVG = 'http://www.w3.org/2000/svg';
 const STORE = 'chess-coach';
 
-const settings = { level: 1, coaching: 'hint' };
+const settings = { level: 1, coaching: 'hint', turnBoard: true };
+const FRIEND = 'friend'; // the opponent choice for two people on this phone
 // Both views are a list of chess.js moves and how many of them are on the board.
-const play = { me: 'w', start: DEFAULT_POSITION, moves: [], ply: 0 };
+const play = { me: 'w', friend: false, start: DEFAULT_POSITION, moves: [], ply: 0 };
 const review = { me: 'w', start: DEFAULT_POSITION, moves: [], ply: 0, pgn: '', title: '', grades: [] };
 let view = 'play';
 let picked = null; // square name of the piece that was tapped
@@ -37,7 +38,12 @@ const opponent = new Opponent({ open: openEngine, onFail });
 const current = () => (view === 'play' ? play : review);
 const fenOf = (game, ply = game.ply) => (ply ? game.moves[ply - 1].after : game.start);
 const lastMove = () => current().moves[current().ply - 1] ?? null;
-const myTurn = () => turnOf(fenOf(play)) === play.me;
+const sideName = (color) => (color === 'w' ? 'White' : 'Black');
+const withFriend = () => view === 'play' && play.friend;
+/** The side that is coached: with a friend, whoever is to move. */
+const coached = () => (withFriend() ? turnOf(fenOf(play)) : current().me);
+const myTurn = () => play.friend || turnOf(fenOf(play)) === play.me;
+const whiteAtBottom = () => (withFriend() && settings.turnBoard ? coached() : current().me) === 'w';
 
 /** The played game as one chess.js object, so repetitions and the 50-move rule count. */
 function playedGame() {
@@ -49,7 +55,7 @@ function playedGame() {
 // ----- storage -------------------------------------------------------------------------------
 
 function save() {
-  const state = { settings, view, play: { me: play.me, moves: play.moves.map((m) => m.san) }, review: { me: review.me, ply: review.ply, pgn: review.pgn } };
+  const state = { settings, view, play: { me: play.me, friend: play.friend, moves: play.moves.map((m) => m.san) }, review: { me: review.me, ply: review.ply, pgn: review.pgn } };
   try {
     localStorage.setItem(STORE, JSON.stringify(state));
   } catch {
@@ -64,7 +70,7 @@ function restore() {
     if (LEVELS[state.settings.level]) Object.assign(settings, state.settings);
     const chess = new Chess();
     for (const san of state.play.moves) chess.move(san);
-    Object.assign(play, { me: state.play.me, moves: chess.history({ verbose: true }), ply: state.play.moves.length });
+    Object.assign(play, { me: state.play.me, friend: Boolean(state.play.friend), moves: chess.history({ verbose: true }), ply: state.play.moves.length });
     if (state.review.pgn) {
       openReview(state.review.pgn, state.review.me);
       review.ply = Math.min(state.review.ply, review.moves.length);
@@ -85,7 +91,7 @@ function mark(name, attributes) {
 
 function showBoard() {
   const game = current(), fen = fenOf(game), analysis = cache.get(fen);
-  const whiteBottom = game.me === 'w';
+  const whiteBottom = whiteAtBottom();
   drawBoard({
     placement: parsePlacement(fen),
     unsure: [],
@@ -118,7 +124,7 @@ function showIdeas() {
   $('ideas-title').hidden = !lines.length || !wanted;
   $('ideas').replaceChildren();
   if (!lines.length || !wanted) return;
-  $('ideas-title').textContent = turnOf(fen) === current().me ? 'Ideas for you' : 'Ideas for your opponent';
+  $('ideas-title').textContent = withFriend() ? `Ideas for ${sideName(coached())}` : turnOf(fen) === current().me ? 'Ideas for you' : 'Ideas for your opponent';
   const ideas = lines.map((line) => {
     const move = toMove(fen, line.move);
     return { line, move, reasons: explainMove(move, { pv: line.pv, score: line.score, previous: lastMove() }) };
@@ -132,12 +138,18 @@ function showIdeas() {
   }
 }
 
+/** The evaluation in words, naming the side that is ahead instead of "you". */
+function describeForBoth(score) {
+  const leader = winChance(score, 'w') >= 0.5 ? 'w' : 'b', name = sideName(leader);
+  return describeScore(score, leader).replace('You are', `${name} is`).replace('You have', `${name} has`).replace('you won', `${name} won`);
+}
+
 function showEvaluation() {
   const analysis = cache.get(fenOf(current()));
   if (!analysis) return showScore(null, 0.5, '');
   const score = scoreOf(analysis);
   const drawn = !analysis.lines.length && score.mate === undefined;
-  showScore(score, winChance(score, 'w'), drawn ? 'Drawn position' : describeScore(score, current().me));
+  showScore(score, winChance(score, 'w'), drawn ? 'Drawn position' : withFriend() ? describeForBoth(score) : describeScore(score, current().me));
 }
 
 function judge(move, me) {
@@ -149,22 +161,22 @@ function showFeedback() {
   const game = current();
   $('mine').hidden = $('theirs').hidden = true;
   // While playing, the opponent answers at once, so keep the comment on my move before that.
-  for (const move of game.moves.slice(Math.max(0, game.ply - (view === 'play' ? 2 : 1)), game.ply)) {
-    const verdict = judge(move, game.me);
+  for (const move of game.moves.slice(Math.max(0, game.ply - (view === 'play' && !play.friend ? 2 : 1)), game.ply)) {
+    const verdict = judge(move, withFriend() ? move.color : game.me);
     if (!verdict) continue;
     const { grade, san, text, byMe, isError } = verdict;
-    if (byMe) fillCard($('mine'), { title: `Your move ${san}: ${grade.toLowerCase()}`, body: text, tone: TONES[grade] });
+    if (byMe) fillCard($('mine'), { title: `${withFriend() ? `${sideName(move.color)}'s` : 'Your move'} ${san}: ${grade.toLowerCase()}`, body: text, tone: TONES[grade] });
     else if (isError) fillCard($('theirs'), { title: `Opponent's ${san}: ${grade.toLowerCase()}`, body: text, tone: 'good' });
   }
 }
 
 function showThreats() {
   const game = current(), fen = fenOf(game);
-  const threats = game.ply && turnOf(fen) === game.me ? findThreats(fen, lastMove()) : [];
+  const threats = game.ply && turnOf(fen) === coached() ? findThreats(fen, lastMove()) : [];
   $('threats').hidden = !threats.length;
   if (!threats.length) return;
   const body = threats.slice(0, 3).map((threat) => threat.text).join('\n');
-  fillCard($('threats'), { title: 'Watch out', body, tone: threats[0].weight >= 59 ? 'danger' : 'warning' });
+  fillCard($('threats'), { title: withFriend() ? `Watch out, ${sideName(coached())}` : 'Watch out', body, tone: threats[0].weight >= 59 ? 'danger' : 'warning' });
 }
 
 /** Builds the move list once per game; gradeMoves() colours it as results arrive. */
@@ -213,23 +225,24 @@ function showStatus() {
     else text = `${review.title}. You: ${count('Blunder', 'blunder', 'blunders')}, ${count('Mistake', 'mistake', 'mistakes')}, ${count('Inaccuracy', 'inaccuracy', 'inaccuracies')}.`;
   } else {
     const chess = playedGame();
-    if (chess.isCheckmate()) text = myTurn() ? 'Checkmate. Your opponent won.' : 'Checkmate. You won!';
+    if (chess.isCheckmate() && play.friend) text = `Checkmate. ${sideName(chess.turn() === 'w' ? 'b' : 'w')} won!`;
+    else if (chess.isCheckmate()) text = myTurn() ? 'Checkmate. Your opponent won.' : 'Checkmate. You won!';
     else if (chess.isStalemate()) text = 'Stalemate. The game is drawn.';
     else if (chess.isThreefoldRepetition()) text = 'Drawn: the same position came up three times.';
     else if (chess.isGameOver()) text = 'The game is drawn.';
     else if (!myTurn()) text = `${LEVELS[settings.level].name} is thinking…`;
+    else if (play.friend) text = `${sideName(chess.turn())} to move${chess.isCheck() ? ', in check' : ''}.`;
     else text = chess.isCheck() ? 'You are in check.' : 'Your move. Tap a piece, then a square.';
   }
   if ($('status').textContent !== text) $('status').textContent = text;
 }
 
 function render() {
-  const game = current();
   $('play-controls').hidden = view !== 'play';
   $('review-controls').hidden = view !== 'review';
   $('moves').hidden = view !== 'review' || !review.moves.length;
-  $('eval').classList.toggle('flipped', game.me === 'b');
-  $('undo').disabled = !play.moves.some((move) => move.color === play.me);
+  $('eval').classList.toggle('flipped', !whiteAtBottom());
+  $('undo').disabled = !play.moves.some((move) => play.friend || move.color === play.me);
   $('first').disabled = $('back').disabled = !review.ply;
   $('last').disabled = $('forward').disabled = review.ply === review.moves.length;
   showBoard();
@@ -287,7 +300,7 @@ function askPromotion() {
       const button = document.createElement('button');
       const image = new Image();
       button.value = kind;
-      image.src = `pieces/${play.me}${kind.toUpperCase()}.svg`;
+      image.src = `pieces/${coached()}${kind.toUpperCase()}.svg`;
       image.alt = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[kind];
       button.append(image);
       return button;
@@ -308,7 +321,7 @@ async function tap(square) {
     makeMove(move.from + move.to + kind);
     return;
   }
-  const mine = colorOf(parsePlacement(fen)[squareIndex(square)]) === play.me;
+  const mine = colorOf(parsePlacement(fen)[squareIndex(square)]) === coached();
   picked = mine && square !== picked ? square : null;
   showBoard();
 }
@@ -317,12 +330,17 @@ $('board').addEventListener('click', (event) => {
   const area = $('board').getBoundingClientRect();
   const cell = (at, size) => Math.min(7, Math.max(0, Math.floor((at / size) * 8)));
   const shown = cell(event.clientY - area.top, area.height) * 8 + cell(event.clientX - area.left, area.width);
-  tap(squareName(play.me === 'w' ? shown : 63 - shown));
+  tap(squareName(whiteAtBottom() ? shown : 63 - shown));
 });
 
-LEVELS.forEach(({ name }, i) => $('level').add(new Option(name, i)));
+$('level').add(new Option('A friend, on this phone', FRIEND));
+LEVELS.forEach(({ name }, i) => $('level').add(new Option(`Stockfish: ${name}`, i)));
+const showTurnBoard = () => ($('turn-board-row').hidden = $('level').value !== FRIEND);
+$('level').addEventListener('change', showTurnBoard);
 $('new-game').addEventListener('click', () => {
-  $('level').value = settings.level;
+  $('level').value = play.friend ? FRIEND : settings.level;
+  $('turn-board').checked = settings.turnBoard;
+  showTurnBoard();
   $('coaching').value = settings.coaching;
   choose('side', play.me);
   $('setup').returnValue = '';
@@ -330,14 +348,16 @@ $('new-game').addEventListener('click', () => {
 });
 $('setup').addEventListener('close', () => {
   if ($('setup').returnValue !== 'start') return;
-  Object.assign(settings, { level: Number($('level').value), coaching: $('coaching').value });
-  Object.assign(play, { me: chosen('side'), moves: [], ply: 0 });
+  const friend = $('level').value === FRIEND;
+  if (!friend) settings.level = Number($('level').value);
+  Object.assign(settings, { coaching: $('coaching').value, turnBoard: $('turn-board').checked });
+  Object.assign(play, { me: chosen('side'), friend, moves: [], ply: 0 });
   opponent.cancel();
   changed();
 });
 $('undo').addEventListener('click', () => {
   opponent.cancel();
-  const mine = play.moves.findLastIndex((move) => move.color === play.me);
+  const mine = play.moves.findLastIndex((move) => play.friend || move.color === play.me);
   play.moves = play.moves.slice(0, mine);
   play.ply = play.moves.length;
   changed();
