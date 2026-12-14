@@ -1,0 +1,2 @@
+Chess piece drawings by Colin M.L. Burnett, taken from python-chess (chess.svg),
+https://github.com/niklasf/python-chess, licensed under GPL-3.0-or-later.

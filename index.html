@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>Chess Coach</title>
+    <meta name="description" content="Play Stockfish with a coach, and review your finished games." />
+    <meta name="theme-color" content="#1e2326" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Chess Coach" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/180.png" />
+    <link rel="icon" href="icons/192.png" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="src/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="segmented" role="radiogroup" aria-label="What to do">
+        <label><input type="radio" name="view" value="play" checked />Play</label>
+        <label><input type="radio" name="view" value="review" />Review</label>
+      </div>
+      <div class="facts">
+        <span id="score" class="score">–</span>
+        <span id="verdict"></span>
+      </div>
+    </header>
+
+    <section class="position" aria-label="Position">
+      <div id="eval" class="eval" role="img"><div></div></div>
+      <svg id="board" viewBox="0 0 8 8" role="img" aria-label="Chess board. Tap a piece, then a square."></svg>
+    </section>
+
+    <p id="status" role="status"></p>
+
+    <nav id="play-controls" class="row">
+      <button id="new-game">New game</button>
+      <button id="undo">Take back</button>
+      <button id="hint">Hint</button>
+    </nav>
+    <nav id="review-controls" class="row" hidden>
+      <button id="first" aria-label="First position">⏮&#xFE0E;</button>
+      <button id="back" aria-label="Previous move">◀&#xFE0E;</button>
+      <button id="forward" aria-label="Next move">▶&#xFE0E;</button>
+      <button id="last" aria-label="Last position">⏭&#xFE0E;</button>
+      <button id="load" class="wide">Load game</button>
+    </nav>
+
+    <div id="moves" class="moves" hidden></div>
+
+    <main>
+      <article id="threats" class="card" hidden></article>
+      <article id="mine" class="card" hidden></article>
+      <article id="theirs" class="card" hidden></article>
+      <h2 id="ideas-title" hidden></h2>
+      <div id="ideas"></div>
+      <footer>
+        Runs on your device. Play and review here; do not use it during games against other people.
+        <a href="https://github.com/official-stockfish/Stockfish">Stockfish</a> and pieces: GPL-3.0. <a href="LICENSES.txt">Licences</a>
+      </footer>
+    </main>
+
+    <dialog id="setup" aria-labelledby="setup-title">
+      <form method="dialog">
+        <h1 id="setup-title">New game</h1>
+        <div class="segmented" role="radiogroup" aria-label="Your side">
+          <label><input type="radio" name="side" value="w" checked />White</label>
+          <label><input type="radio" name="side" value="b" />Black</label>
+        </div>
+        <label>Opponent
+          <select id="level"></select>
+        </label>
+        <label>Coaching
+          <select id="coaching">
+            <option value="hint">Hint first, moves when I ask</option>
+            <option value="show">Always show the best moves</option>
+            <option value="after">Only comment after my move</option>
+          </select>
+        </label>
+        <div class="row">
+          <button value="cancel">Cancel</button>
+          <button value="start" class="primary">Start</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="import" aria-labelledby="import-title">
+      <form method="dialog">
+        <h1 id="import-title">Review a finished game</h1>
+        <p>On Chess.com open the finished game, tap Share, then PGN, and copy it. Paste it here.</p>
+        <textarea id="pgn" rows="7" aria-label="PGN" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+        <div class="segmented" role="radiogroup" aria-label="You played">
+          <label><input type="radio" name="played" value="w" checked />I was White</label>
+          <label><input type="radio" name="played" value="b" />I was Black</label>
+        </div>
+        <p id="import-error" class="error" role="alert" hidden></p>
+        <div class="row">
+          <button value="cancel">Cancel</button>
+          <button id="import-game" type="button" class="primary">Review</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="promotion" aria-label="Promote to">
+      <form method="dialog" class="row" id="promotion-choices"></form>
+    </dialog>
+  </body>
+</html>

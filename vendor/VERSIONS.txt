@@ -1,0 +1,2 @@
+chess.js 1.4.0  https://github.com/jhlywa/chess.js  BSD-2-Clause
+stockfish 19.0.2 (lite, single-threaded)  https://github.com/nmrugg/stockfish.js  GPL-3.0

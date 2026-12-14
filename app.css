@@ -1,0 +1,74 @@
+:root {
+  color-scheme: dark;
+  --page: #1e2326;
+  --card: #293034;
+  --control: #333b40;
+  --line: #4a555b;
+  --text: #e6eaec;
+  --muted: #9aa7ae;
+  --green: #5eaa78;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html { background: var(--page); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0 auto; max-width: 560px; height: 100dvh; display: flex; flex-direction: column; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+  font: 16px/1.45 system-ui, sans-serif; color: var(--text); background: var(--page);
+}
+p, h1, h2, h3 { margin: 0; }
+header { display: flex; gap: 12px; align-items: center; }
+header .segmented { width: 180px; flex: none; }
+.facts { flex: 1; min-width: 0; text-align: right; line-height: 1.2; }
+.score { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#verdict, #status, h2, .card small { color: var(--muted); font-size: 14px; }
+#status { min-height: 1.45em; }
+h2 { font-weight: 600; }
+
+.position { display: flex; gap: 6px; flex: none; justify-content: center; }
+.eval { width: 10px; border-radius: 3px; overflow: hidden; background: #111416; display: flex; flex-direction: column; justify-content: flex-end; }
+.eval.flipped { justify-content: flex-start; }
+.eval div { background: #eef0f1; height: 50%; transition: height 0.25s ease-out; }
+#board { width: min(calc(100% - 16px), 54dvh); aspect-ratio: 1; display: block; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+
+main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 8px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+main > * { flex: none; }
+#ideas { display: flex; flex-direction: column; gap: 8px; }
+.card { background: var(--card); border-radius: 10px; padding: 10px 14px; }
+.card h3 { font-size: 16px; font-weight: 600; }
+.card p { white-space: pre-line; overflow-wrap: anywhere; }
+.card small { display: block; margin-top: 4px; }
+.card.danger { background: #4a2a27; }
+.card.warning { background: #453820; }
+.card.good { background: #23392c; }
+footer { color: var(--muted); font-size: 12px; padding-top: 6px; }
+footer a { color: inherit; }
+
+.moves { display: flex; flex: none; gap: 4px; align-items: center; overflow-x: auto; scrollbar-width: none; color: var(--muted); font-size: 14px; }
+.moves > * { flex: none; }
+.moves span { padding-left: 6px; }
+.moves button { color: var(--text); background: var(--card); border-color: transparent; }
+.moves button[aria-current='true'] { border-color: var(--green); }
+.moves .danger { background: #4a2a27; }
+.moves .warning { background: #453820; }
+
+.row, .segmented { display: flex; gap: 6px; }
+.row > *, .segmented > * { flex: 1; }
+.row > .wide { flex: 2; }
+button, .segmented label { font: inherit; font-size: 15px; color: inherit; text-align: center; background: var(--control); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
+.moves button { display: block; padding: 0 10px; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary, .segmented label:has(:checked) { background: #2f6b47; border-color: var(--green); }
+:focus-visible, .segmented label:has(:focus-visible) { outline: 2px solid var(--green); outline-offset: 1px; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+
+dialog { width: min(92vw, 420px); max-height: 88dvh; padding: 18px; color: inherit; background: var(--page); border: 1px solid var(--line); border-radius: 14px; }
+dialog::backdrop { background: rgb(8 11 12 / 65%); }
+dialog form { display: flex; flex-direction: column; gap: 14px; }
+dialog form.row { flex-direction: row; }
+dialog h1 { font-size: 18px; }
+select, textarea { display: block; width: 100%; margin-top: 4px; font: inherit; color: inherit; background: #15181a; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+#promotion-choices button { padding: 4px; }
+#promotion-choices img { width: 52px; height: 52px; display: block; }
+.error { color: #ff9b87; }
+@media (prefers-reduced-motion: reduce) { .eval div { transition: none; } }
